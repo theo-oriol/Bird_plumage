@@ -214,6 +214,16 @@ for model in ("main", "sham"):
     fig.savefig(f"{SP}/habitat_gradient_{model}.png", dpi=130, bbox_inches="tight")
     plt.close(fig)
 
+    # ── Figure for the report: PCA of the labels (A) and of the outputs (B) ──
+    # dashed outlines: the five groups of the outputs, drawn around the same habitats in both panels
+    fig, (a, b) = plt.subplots(1, 2, figsize=(17, 7), layout="constrained")
+    panel(a, Yl, var_labels, centres_l, groups, species, main, "A. Habitat labels (shares)")
+    panel(b, Y, var_model, centres, groups, species, main, f"B. Model outputs ({model} model)")
+    label_centres(a, centres_l[:, :2])
+    label_centres(b, centres[:, :2])
+    fig.savefig(f"{SP}/habitat_pca_{model}.png", dpi=130)
+    plt.close(fig)
+
 # ── Write ────────────────────────────────────────────────────────────────────
 json.dump(out, open(f"{SP}/habitat_gradient.json", "w"), indent=1)
-print("wrote habitat_gradient.json, habitat_gradient_{main,sham}.png, habitat_pairs_{main,sham}.png")
+print("wrote habitat_gradient.json, habitat_gradient_{main,sham}.png, habitat_pairs_{main,sham}.png, habitat_pca_{main,sham}.png")

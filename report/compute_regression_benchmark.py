@@ -53,13 +53,14 @@ plt.tight_layout()
 plt.savefig(f"{SP}/summary_slope_heatmap_reg.png", dpi=130)
 plt.close(fig)
 
-# ── Reference curves (sham model, clean images) ──────────────────────────────
+# ── Reference curves (main model, clean images) ──────────────────────────────
 # green points: positives score above negatives (one-sided Mann-Whitney, p < 0.05)
-H, S, _ = arrays(load("sham"))
+H, S, _ = arrays(load("main"))
 fig, axes = plt.subplots(2, 5, figsize=(18, 7), sharex=True, sharey=True)
 for h, ax in enumerate(axes.flat):
     share, score = H[:, h], S[:, h]
     aucs = bin_aucs(share, score)
+    print(NAMES[h], np.round(aucs, 3).tolist(), flush=True)
     ax.plot(CENTERS, aucs, color=plt.get_cmap("tab10")(h), lw=1.8)
     ax.axhline(0.5, ls="--", color="grey", lw=0.8)
     ax.set_title(NAMES[h], fontsize=11)
@@ -82,8 +83,8 @@ for ax in axes[:, 0]:
     ax.set_ylabel("AUC")
 for ax in axes[-1, :]:
     ax.set_xlabel("Fractional mass bin (start)")
-fig.suptitle(f"AUC by habitat-mass bin — reference (non-cumulative), sham model, regression head, n={len(H)}", fontsize=13)
+fig.suptitle(f"AUC by habitat-mass bin — reference (non-cumulative), main model, regression head, n={len(H)}", fontsize=13)
 plt.tight_layout()
-plt.savefig(f"{SP}/reference_noncum_reg_sham.png", dpi=120)
+plt.savefig(f"{SP}/reference_noncum_reg_main.png", dpi=120)
 plt.close(fig)
-print("wrote summary_slope_heatmap_reg.png, reference_noncum_reg_sham.png")
+print("wrote summary_slope_heatmap_reg.png, reference_noncum_reg_main.png")
