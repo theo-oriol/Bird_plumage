@@ -1,26 +1,25 @@
 import os
 os.environ.setdefault("KMP_AFFINITY", "disabled")
-import glob
 import json
 import sys
 import numpy as np
 import torch
-from svlib import SP, GN, PAIRS, NH, load_hist_images, family_auc, pair_aucs, seed_mean, ci
+from svlib import INTER, NH, hist_inputs, load_hist_images
 
 torch.set_num_threads(4)
 
 # ── Settings ─────────────────────────────────────────────────────────────────
+# Histogram model: a small MLP predicting the habitat shares from the colour and lightness histograms of the 16
+# crops the network sees (hist_from_boxes.py), trained on two family folds and predicting the third
 # argv[1]: "crops" = histograms of the 16 evaluation crops, "crops_A2" = the same crops under A2
 # argv[2]: feature subset, "L" = lightness only, "ab" = colour only, default = all
 FEAT = sys.argv[1] if len(sys.argv) > 1 else "crops"
 SUBSET = sys.argv[2] if len(sys.argv) > 2 else "all"
-CHUNKS = {"crops": "hist_crop_chunks", "crops_A2": "hist_crop_chunks_A2"}[FEAT]
 NAME = FEAT if SUBSET == "all" else f"{FEAT}_{SUBSET}"
-CONDS = ["reference", "A3_h1_r1", "A3_h1_r2", "A3_h1_r3"]
 
 # ── Data ─────────────────────────────────────────────────────────────────────
-X = np.concatenate([np.load(p) for p in sorted(glob.glob(f"{SP}/{CHUNKS}/*.npy"))])
-H, F, fold, net = load_hist_images(("main", "sham"), CONDS)
+X = hist_inputs(FEAT)
+H, F, fold, _ = load_hist_images()
 assert len(X) == len(H) and (fold >= 0).all()
 
 # ── Features ─────────────────────────────────────────────────────────────────
@@ -84,27 +83,8 @@ for k in range(3):
     fit_log.append({"fold": k, "kind": "mlp", "val_ce": vl, "epochs": ep})
     print(f"fold {k}: val CE {vl:.4f} ({ep} epochs)", flush=True)
 
-# ── Group-pair AUCs ──────────────────────────────────────────────────────────
-_, fidx, wauc = family_auc(F)
-pa = lambda S: pair_aucs(H, S, fidx, wauc)
-res = {"base_mlp": pa(pred)}
-for model in ("main", "sham"):
-    res[f"{model}_clean"] = pa(net[(model, "reference")])
-    res[f"{model}_h1"] = seed_mean([pa(net[(model, f"A3_h1_r{r}")]) for r in (1, 2, 3)])
-
-
-def row(P, BT, key="auc"):
-    (lo, hi), (mlo, mhi) = ci(BT), ci(BT.mean(0))
-    return {key: P.tolist(), "lo": lo.tolist(), "hi": hi.tolist(), "mean": float(P.mean()), "mean_lo": float(mlo), "mean_hi": float(mhi)}
-
-
 # ── Write ────────────────────────────────────────────────────────────────────
-# network minus the histogram model, paired
-base = res["base_mlp"]
-out = {"pairs": [[GN[a], GN[b]] for a, b in PAIRS], "fit_log": fit_log, "n": len(H), "best_baseline": "base_mlp",
-       "features": NAME, "rows": {k: row(*v) for k, v in res.items()},
-       "diffs": {f"{k} - base_mlp": row(res[k][0] - base[0], res[k][1] - base[1], "delta") for k in ("main_h1", "sham_h1", "main_clean")}}
-np.save(f"{SP}/hist_pred_{NAME}_mlp.npy", pred)
-json.dump(out, open(f"{SP}/hist_baseline_{NAME}.json", "w"), indent=1)
-for k, v in out["diffs"].items():
-    print(f"{k}: mean {v['mean']:+.3f} [{v['mean_lo']:+.3f}, {v['mean_hi']:+.3f}]")
+# out-of-fold predictions in hist_stems order, read by hist_compare.py and spatial_subsets.py
+np.save(f"{INTER}/hist_pred_{NAME}_mlp.npy", pred)
+json.dump({"features": NAME, "n": len(H), "fit_log": fit_log}, open(f"{INTER}/hist_baseline_{NAME}.json", "w"), indent=1)
+print(f"wrote {INTER}/hist_pred_{NAME}_mlp.npy")

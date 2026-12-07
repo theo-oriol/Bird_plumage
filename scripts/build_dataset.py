@@ -1,7 +1,6 @@
 from dotenv import load_dotenv
 import os
 import pandas as pd
-import numpy as np
 import json
 from pathlib import Path
 from itertools import chain
@@ -127,12 +126,12 @@ with open(doc_path, "w") as f:
     f.write(f"# Dataset V{VERSION}\n\n")
 
     f.write("## Sources\n")
-    f.write(f"| File | Path |\n|---|---|\n")
+    f.write("| File | Path |\n|---|---|\n")
     f.write(f"| Label source | `{EBIRD_CSV.name}` |\n")
     f.write(f"| Metadata | `{CROSS_CSV.name}` |\n\n")
 
     f.write("## Statistics\n")
-    f.write(f"| Metric | Value |\n|---|---|\n")
+    f.write("| Metric | Value |\n|---|---|\n")
     f.write(f"| Total records | {n_records:,} |\n")
     f.write(f"| Images not matched | {n_missing:,} |\n")
     f.write(f"| Unique species | {n_species:,} |\n")

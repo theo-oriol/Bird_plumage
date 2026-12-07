@@ -11,7 +11,7 @@ from svlib import BASE, SP, B, NH, NAMES, GN, GROUPS, PAIRS, MIN_SIDE, EPS, boot
 
 # ── Settings ─────────────────────────────────────────────────────────────────
 # Same sham training, other habitat labels: AOH (area of habitat, Jung level 1) instead of PHA. Clean
-# images only (no ablation). Folds with an evaluation in both runs (AOH fold 0 has none), images present
+# images only (no ablation). Folds with an evaluation in both runs, images present
 # in both label sets. Every model scored on both label sets; AUCs compare images of the same fold only
 # (each fold has its own model), family bootstrap shared by every comparison (paired differences).
 AOH_DIR = os.environ.get("AOH_DIR", os.path.join(os.path.dirname(BASE.rstrip("/")), "aoh"))

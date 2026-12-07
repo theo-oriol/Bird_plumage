@@ -6,13 +6,18 @@ import pickle
 import numpy as np
 import pandas as pd
 
-from paths import RUNS_DIR, LABELS_JSON, DIMORPHISM_CSV
+from paths import PROJECT_ROOT, RUNS_DIR, LABELS_JSON, DIMORPHISM_CSV
 
 # ── Settings ─────────────────────────────────────────────────────────────────
 # Shared by every script: paths, bootstrap, habitat groups, ablation conditions
 BASE = RUNS_DIR
-SP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
+# results/data: what the report reads; results/intermediate: large regenerable files (histograms, predictions)
+RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
+SP = os.path.join(RESULTS, "data")
+INTER = os.path.join(RESULTS, "intermediate")
+FOLD_DIR = os.path.join(PROJECT_ROOT, "data", "cross", "cross_version_1_FAM")
 os.makedirs(SP, exist_ok=True)
+os.makedirs(INTER, exist_ok=True)
 NAMES = json.load(open(LABELS_JSON))
 NH = len(NAMES)
 B, CHUNK, SEED, EPS, MIN_SIDE = 500, 50, 12345, 1e-6, 30
@@ -75,9 +80,14 @@ def load_conditions(model, s_dtype=np.float64):
     return data
 
 
+def hist_stems():
+    # images of the histogram models: the clean images of scripts/extract_features.py, folds 0, 1, 2 in turn
+    return np.concatenate([np.load(f"{BASE}/main_fold{k}/eval/features/eval.npz", allow_pickle=True)["stem"] for k in range(3)])
+
+
 def load_hist_images(models=("main",), conds=("reference",)):
-    # images of the histogram models (hist_stems.npy order): labels H, family F, fold, network outputs net[(model, cond)]
-    stems = np.load(f"{SP}/hist_stems.npy", allow_pickle=True)
+    # images of the histogram models (hist_stems order): labels H, family F, fold, network outputs net[(model, cond)]
+    stems = hist_stems()
     pos = {s: i for i, s in enumerate(stems)}
     N = len(stems)
     H, F, fold = np.zeros((N, NH), np.float32), np.empty(N, object), np.full(N, -1)
@@ -97,9 +107,23 @@ def load_hist_images(models=("main",), conds=("reference",)):
     return H, F, fold, net
 
 
+def hist_inputs(feat):
+    # histogram features of every image in hist_stems order, from hist_from_boxes.py (the crops the model saw,
+    # checked against the saved boxes)
+    name = {"crops": "eval", "crops_A2": "cond_A2"}[feat]
+    stems = hist_stems()
+    pos = {s: i for i, s in enumerate(stems)}
+    X = np.full((len(stems), 668), np.nan, np.float32)
+    for k in range(3):
+        z = np.load(f"{INTER}/hist_boxes/{name}_fold{k}.npz", allow_pickle=True)
+        X[[pos[s] for s in z["stem"]]] = z["features"]
+    assert not np.isnan(X).any(), f"images missing from hist_boxes/{name}_fold*.npz"
+    return X
+
+
 def hist_pred(name):
     # out-of-fold predictions of a histogram model ("" = colour + lightness, "_L", "_ab", "_A2", "_A2_L")
-    return np.load(f"{SP}/hist_pred_crops{name}_mlp.npy")
+    return np.load(f"{INTER}/hist_pred_crops{name}_mlp.npy")
 
 
 # ── Family bootstrap and AUCs ────────────────────────────────────────────────
@@ -110,11 +134,30 @@ def bootstrap_counts(fams):
                      for _ in range(B)]).astype(np.float32)
 
 
-def family_auc(F):
-    # families sorted, family index per image, and the bootstrap AUC function
+def family_fold(fams):
+    # validation fold of each family (every family is held out in exactly one fold)
+    fold = {}
+    for k in range(3):
+        for f in pd.read_csv(f"{FOLD_DIR}/valid_fold_{k}.csv", usecols=["family"]).family.unique():
+            fold[f] = k
+    return np.array([fold[f] for f in fams], np.int32)
+
+
+def family_auc(F, pooled=False):
+    # families sorted, family index per image, and the bootstrap AUC function. Within fold by default:
+    # each fold has its own model, so only images of the same fold are compared (pairs summed over the
+    # folds); pooled=True compares images across folds too
     fams = sorted(set(F))
     fam2i = {f: i for i, f in enumerate(fams)}
-    return fam2i, np.array([fam2i[f] for f in F], np.int32), make_wauc(bootstrap_counts(fams))
+    fidx = np.array([fam2i[f] for f in F], np.int32)
+    counts = bootstrap_counts(fams)
+    if pooled:
+        return fam2i, fidx, make_wauc(counts)
+    fold_of, sauc = family_fold(fams), make_sauc(counts)
+
+    def wauc(s, y, fi):
+        return sauc(s, y, fi, fold_of[fi])
+    return fam2i, fidx, wauc
 
 
 def make_wauc(counts):
@@ -226,7 +269,7 @@ def metrics(H, S, fidx, wauc, habitats=True):
 
 
 def three_levels(H, S, fidx, auc):
-    # AUCs at the three levels of section 5.3: 10 habitats, 5 groups (one vs. rest), 10 group pairs
+    # AUCs at three levels: 10 habitats, 5 groups (one vs. rest), 10 group pairs
     hp, hb = metrics(H, S, fidx, auc)
     return {"habitats": (hp[:NH], hb[:NH]), "groups": group_ovr(H, S, fidx, auc, "main"), "pairs": (hp[NH:], hb[NH:])}
 
@@ -268,7 +311,7 @@ def ablation_row(res, clean, row):
     return P, BT, Pr, BTr
 
 
-# ── Section 6 subsets ────────────────────────────────────────────────────────
+# ── View, sex and dimorphism subsets (section 8) ─────────────────────────────
 def species_with_both_sexes(species, sex):
     d = pd.DataFrame({"species": species, "sex": sex})
     n = d[d.sex.isin(SEXES)].groupby("species").sex.nunique()

@@ -13,12 +13,14 @@ from src.model.heads import Heads  # noqa: E402
 
 # ── Settings ─────────────────────────────────────────────────────────────────
 # What the model does with its 16 crops, on the images of the 3 folds (main model, evaluation crops;
-# per-crop data from extract_features.py). A crop's "vote" = the model's output for a bag made of that
+# per-crop data from scripts/extract_features.py). A crop's "vote" = the model's output for a bag made of that
 # crop alone (the heads applied to its feature), so the bag output is the heads applied to the
 # attention-weighted mean of the votes' inputs.
 #   1. How much attention each crop size gets (clean images)
 #   2. Does the attention pick the informative crops? (AUC of single crops and of other poolings),
-#      on clean images and under the ablations of COND (cond_<name>.npz, extract_features.py --conditions)
+#      on clean images and under the ablations of COND (cond_<name>.npz, scripts/extract_features.py --conditions)
+#   2b. The 15 least attended crops pooled together against the most attended crop alone (clean images only: the
+#       ablation files have no crop features)
 #   3. When a bird uses a second habitat, does the signal need the attention? (clean images)
 MODEL = "main"
 FOLDS = (0, 1, 2)
@@ -43,9 +45,14 @@ def load_fold(k):
         votes = torch.softmax(heads.reg_head(Xc), -1).numpy()
         bag_check = torch.softmax(heads.reg_head(torch.from_numpy(d["bag_feature"])), -1).numpy()
         uniform = torch.softmax(heads.reg_head(Xc.mean(1)), -1).numpy()
+        # the 15 crops other than the most attended one: mean feature, and their attention renormalized
+        att = torch.from_numpy(d["attention"].astype(np.float32))
+        w = att.scatter(1, att.argmax(1, keepdim=True), 0.0)
+        rest_eq = torch.softmax(heads.reg_head((Xc * (w > 0)[..., None]).sum(1) / 15), -1).numpy()
+        rest_att = torch.softmax(heads.reg_head((Xc * (w / w.sum(1, keepdim=True))[..., None]).sum(1)), -1).numpy()
     assert np.abs(bag_check - d["reg_prob"]).max() < 1e-3, "heads do not reproduce the saved outputs"
     r = {k2: d[k2] for k2 in ("stem", "family", "habitat", "reg_prob", "attention", "boxes")}
-    r.update(votes=votes, uniform=uniform, fold=np.full(len(d["stem"]), k))
+    r.update(votes=votes, uniform=uniform, rest_eq=rest_eq, rest_att=rest_att, fold=np.full(len(d["stem"]), k))
     return sort_crops(r)
 
 
@@ -130,7 +137,7 @@ conc = {"clean": top}
 for cond, label in COND.items():
     cp = [load_cond(k, cond, p["stem"]) for k, p in zip(FOLDS, parts)]
     if any(c is None for c in cp):
-        print(f"{cond}: no cond_{cond}.npz for every fold, skipped (extract_features.py --conditions)", flush=True)
+        print(f"{cond}: no cond_{cond}.npz for every fold, skipped (scripts/extract_features.py --conditions)", flush=True)
         continue
     C = {key: np.concatenate([c[key] for c in cp]) for key in cp[0]}
     rows += pooling_rows(label, scorers(C["reg_prob"].astype(np.float64), C["attention"], C["votes"].astype(np.float64),
@@ -138,6 +145,16 @@ for cond, label in COND.items():
     conc[label] = concentration(C["attention"])
     print(f"{label}: done", flush=True)
 pooling = pd.DataFrame(rows)
+
+# ── 2b. The 15 least attended crops against the most attended one ────────────
+# paired on the same images (clean): each pooling of the 15 against the top crop alone and against the bag
+auc_top, auc_bag = macro(V[np.arange(n), A.argmax(1)]), macro(S)
+rest15 = {}
+for name in ("rest_eq", "rest_att"):
+    p, bt = macro(D[name].astype(np.float64))
+    rest15[name] = {"macro_auc": p, "ci": ci(bt).tolist(), "minus_top": p - auc_top[0], "minus_top_ci": ci(bt - auc_top[1]).tolist(),
+                    "minus_bag": p - auc_bag[0], "minus_bag_ci": ci(bt - auc_bag[1]).tolist()}
+print(json.dumps(rest15, indent=1, default=float), flush=True)
 print(pooling.to_string(index=False, float_format="%.3f"), flush=True)
 
 # ── 3. Second habitat: does the signal need the attention? ───────────────────
@@ -175,6 +192,6 @@ print(json.dumps(second, indent=1), flush=True)
 pooling.to_csv(f"{SP}/crop_attention_pooling.csv", index=False, float_format="%.4f")
 cells.to_csv(f"{SP}/crop_attention_second.csv", index=False, float_format="%.4f")
 json.dump({"model": MODEL, "n_images": n, "n_families": len(fam2i), "habitats_in_macro": [NAMES[h] for h in ok_h],
-           "attention": conc, "second_habitat": second}, open(f"{SP}/crop_attention.json", "w"), indent=1)
+           "attention": conc, "rest15": rest15, "second_habitat": second}, open(f"{SP}/crop_attention.json", "w"), indent=1)
 
 print("wrote crop_attention.json, crop_attention_{pooling,second}.csv")

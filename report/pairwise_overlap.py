@@ -2,9 +2,6 @@ import json
 
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 from scipy.stats import spearmanr
 
 from svlib import SP, NAMES, NH, EPS, MIN_SIDE, load, arrays, family_auc, ci
@@ -72,26 +69,4 @@ for model in ("main", "sham"):
     print("  ", res[model], flush=True)
 pd.concat(tabs.values()).to_csv(f"{SP}/pairwise_overlap.csv", index=False, float_format="%.4f")
 json.dump(res, open(f"{SP}/pairwise_overlap.json", "w"), indent=1)
-
-# ── Figure: AUC against overlap ──────────────────────────────────────────────
-t, r = tabs["main"], res["main"]["all"]
-x = np.linspace(0, t.overlap.max(), 50)
-fit = np.polyfit(t.overlap, t.auc, 1)
-fig, a = plt.subplots(figsize=(9, 5.6), layout="constrained")
-a.scatter(t.overlap, t.auc, s=36, color="#0072B2", edgecolors="white", lw=0.8, zorder=3)
-a.plot(x, np.polyval(fit, x), color="#0072B2", lw=2, label=f"linear fit (Spearman {r['spearman_auc_overlap']:+.2f})")
-# name the pairs furthest from the line: better (above) or worse (below) separated than their overlap predicts
-resid = t.auc - np.polyval(fit, t.overlap)
-for k in resid.abs().nlargest(6).index:
-    q, up = t.loc[k], resid[k] > 0
-    a.annotate(q.pair, (q.overlap, q.auc), xytext=(0, 8 if up else -8), textcoords="offset points",
-               fontsize=9, color="#333333", ha="center", va="bottom" if up else "top")
-a.axhline(0.5, color="#888888", lw=0.8, ls=":")
-a.set_xlabel("label overlap: share of the pair's images whose label has both habitats")
-a.set_ylabel("pairwise AUC")
-a.set_title("One point per pair of habitats (main model)", loc="left", fontsize=11)
-a.legend(frameon=False, fontsize=9.5, loc="upper right")
-a.spines[["top", "right"]].set_visible(False)
-fig.savefig(f"{SP}/pairwise_overlap.png", dpi=130)
-plt.close(fig)
-print("wrote pairwise_overlap.csv, pairwise_overlap.json, pairwise_overlap.png")
+print(f"wrote {SP}/pairwise_overlap.csv, {SP}/pairwise_overlap.json")

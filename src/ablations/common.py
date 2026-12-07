@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, FrozenSet, Optional
+from typing import FrozenSet, Optional
 
 # ── Ablation codes ───────────────────────────────────────────────────────────
 # Mutually exclusive CIELAB ablations: at most one per bag, replaces the preparation step

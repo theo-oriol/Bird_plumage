@@ -16,6 +16,7 @@ from svlib import BASE, SP, B, CHUNK, NH, NAMES, MIN_SIDE, bootstrap_counts, ci
 #      order (no image). Its AUC = what ancestry above the family alone gives.
 #   2. Within-lineage AUC: positives and negatives compared only within the same family (or order),
 #      pairs pooled over lineages. Removes everything that differs between lineages.
+# Every AUC compares only images of the same fold (each fold has its own model), as in the other scripts.
 MODEL = "main"
 MIN_FAM_CONTRAST = 5  # habitats kept in the within-family macro: at least 5 families with both sides
 ORDER = json.load(open(f"{PROJECT_ROOT}/data/family_order.json"))
@@ -54,8 +55,7 @@ print(f"orders of held-out birds missing from training: {len(set(order[fold == 0
 # ── Stratified AUC ───────────────────────────────────────────────────────────
 def strat_auc(s, y, groups):
     # AUC over pairs (positive, negative) of the same group only, pooled over groups; family bootstrap
-    # weights the images; ties count half. groups=None: all pairs (plain AUC)
-    groups = np.zeros(len(s), int) if groups is None else groups
+    # weights the images; ties count half
     num, den = np.zeros(B + 1), np.zeros(B + 1)
     W = np.vstack([np.ones((1, len(fams))), counts])  # row 0 = point estimate
     for g in np.unique(groups):
@@ -88,8 +88,10 @@ for h in range(NH):
         continue
     n_contrast = int(sum(1 for f in np.unique(fam_codes) if 0 < y[fam_codes == f].sum() < (fam_codes == f).sum()))
     rec = {"habitat": NAMES[h], "n_pos": int(y.sum()), "families_with_contrast": n_contrast}
-    res = {"model": strat_auc(S[:, h], y, None), "order_baseline": strat_auc(base[:, h], y, None),
-           "model_within_order": strat_auc(S[:, h], y, ord_codes), "model_within_family": strat_auc(S[:, h], y, fam_codes)}
+    # strata: the fold; order within the fold; family (a family lies in one fold)
+    res = {"model": strat_auc(S[:, h], y, fold), "order_baseline": strat_auc(base[:, h], y, fold),
+           "model_within_order": strat_auc(S[:, h], y, ord_codes * 3 + fold),
+           "model_within_family": strat_auc(S[:, h], y, fam_codes)}
     all_pairs = res["model"][2]
     for name, (p, bt, npairs) in res.items():
         rec.update({name: p, f"{name}_lo": ci(bt)[0], f"{name}_hi": ci(bt)[1], f"{name}_share_of_pairs": npairs / all_pairs})

@@ -1,90 +1,83 @@
 import gc
+import json
+
 import numpy as np
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 from scipy.stats import linregress, mannwhitneyu
 from sklearn.metrics import roc_auc_score
-from svlib import SP, NH, NAMES, load, arrays, load_conditions
+
+from svlib import SP, NH, NAMES, load_conditions, family_fold
 
 # ── Settings ─────────────────────────────────────────────────────────────────
-# AUC of each habitat output within bins of the habitat's label share (0-0.1, ..., 0.9-1):
-# positives = birds whose share falls in the bin, negatives = birds that do not use the habitat
+# Are birds that depend more on a habitat easier to detect? AUC of each habitat output within bins of the
+# habitat's label share (0-0.1, ..., 0.9-1): positives = birds whose share falls in the bin, negatives = birds
+# that do not use the habitat. Slope = linear fit of the bin AUCs against the bin centre. Main model; AUCs
+# within fold (folds weighted by their pairs, as everywhere), no bootstrap (descriptive); per bin, a
+# one-sided Mann-Whitney test (bin above non-users).
+# Output: results/data/regression_benchmark.json (clean-image curves; slopes under every ablation, A3 seeds averaged)
 LO = np.arange(10) / 10
 CENTERS = LO + 0.05
-COND_ORDER = (["reference", "A1", "A2", "A5", "A7"] + [f"A3_h{h}_r{r}" for h in (56, 16, 4, 1) for r in (1, 2, 3)]
-              + [f"A4_theta{t}_L{l}" for t in (0, 90) for l in (17, 41, 101)]
-              + [f"A6_{c}" for c in ("blue", "purple", "red", "yellow", "green", "rufous", "light_brown", "dark_brown")])
+CONDS = (["reference", "A1", "A2", "A5", "A7"] + [f"A4_theta{t}_L{l}" for t in (0, 90) for l in (17, 41, 101)]
+         + [f"A3_h{h}" for h in (56, 16, 4, 1)]
+         + [f"A6_{c}" for c in ("blue", "purple", "red", "yellow", "green", "rufous", "light_brown", "dark_brown")])
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
-def bin_aucs(share, score):
+def fold_auc(y, s, fold):
+    # AUC over pairs of the same fold, folds weighted by their number of pairs
+    num = den = 0.0
+    for k in np.unique(fold):
+        m = fold == k
+        npairs = y[m].sum() * (~y[m]).sum()
+        if npairs:
+            num += npairs * roc_auc_score(y[m], s[m])
+            den += npairs
+    return num / den if den else np.nan
+
+
+def bins(share, score, fold):
     neg = share == 0
-    out = np.full(10, np.nan)
+    auc, n, p = np.full(10, np.nan), np.zeros(10, int), np.full(10, np.nan)
     for j, lo in enumerate(LO):
         pos = (share > lo) & (share <= lo + 0.1)
-        if pos.any():
-            out[j] = roc_auc_score(pos[pos | neg], score[pos | neg])
-    return out
+        n[j] = pos.sum()
+        if n[j] and neg.any():
+            m = pos | neg
+            auc[j] = fold_auc(pos[m], score[m], fold[m])
+            p[j] = mannwhitneyu(score[pos], score[neg], alternative="greater").pvalue
+    return auc, n, p
 
 
-def slope(aucs):
-    ok = ~np.isnan(aucs)
-    return linregress(CENTERS[ok], aucs[ok]) if ok.sum() >= 3 else None
+def slope(auc):
+    ok = ~np.isnan(auc)
+    return linregress(CENTERS[ok], auc[ok]) if ok.sum() >= 3 else None
 
 
-# ── Slope heatmap (main model) ───────────────────────────────────────────────
-# slope of AUC vs. label share, per condition and habitat: does the AUC rise with how much a bird uses the habitat?
+def nan_list(x):
+    return [None if v != v else float(v) for v in x]
+
+
+# ── Compute ──────────────────────────────────────────────────────────────────
 data = load_conditions("main")
-mat = np.array([[getattr(slope(bin_aucs(data[c]["H"][:, h], data[c]["S"][:, h])), "slope", np.nan) for h in range(NH)]
-                for c in COND_ORDER])
+out = {"habitats": NAMES, "bin_lo": LO.tolist(), "reference": {}, "slopes": {}}
+for c in CONDS:
+    names = [c] if c in data else [k for k in data if k.startswith(c + "_r")]
+    sl = []
+    for name in names:
+        H, S, fold = data[name]["H"], data[name]["S"], family_fold(data[name]["F"])
+        row = []
+        for h in range(NH):
+            auc, n, p = bins(H[:, h], S[:, h], fold)
+            lr = slope(auc)
+            row.append(np.nan if lr is None else lr.slope)
+            if c == "reference":
+                r = out["reference"].setdefault(NAMES[h], {})
+                r.update(auc=nan_list(auc), n=n.tolist(), p=nan_list(p), slope=None if lr is None else lr.slope,
+                         slope_p=None if lr is None else lr.pvalue)
+        sl.append(row)
+    m = np.nanmean(np.array(sl, float), 0) if sl else None
+    out["slopes"][c] = None if m is None else nan_list(m)
+    print(c, "missing" if m is None else np.round(m, 2).tolist(), flush=True)
 del data
 gc.collect()
-fig, ax = plt.subplots(figsize=(10, 12))
-im = ax.imshow(mat, cmap="RdYlGn", vmin=-0.1, vmax=0.4, aspect="auto")
-ax.set_xticks(range(NH), NAMES, rotation=45, ha="right", fontsize=9)
-ax.set_yticks(range(len(COND_ORDER)), COND_ORDER, fontsize=8, family="monospace")
-for i, j in zip(*np.where(~np.isnan(mat))):
-    ax.text(j, i, f"{mat[i, j]:.2f}", ha="center", va="center", fontsize=6.5,
-            color="white" if abs((mat[i, j] - 0.15) / 0.5) > 0.28 else "black")
-ax.set_title("Specialization->AUC trend slope, per condition x habitat (non-cumulative) - regression head", fontsize=12)
-fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
-plt.tight_layout()
-plt.savefig(f"{SP}/summary_slope_heatmap_reg.png", dpi=130)
-plt.close(fig)
-
-# ── Reference curves (main model, clean images) ──────────────────────────────
-# green points: positives score above negatives (one-sided Mann-Whitney, p < 0.05)
-H, S, _ = arrays(load("main"))
-fig, axes = plt.subplots(2, 5, figsize=(18, 7), sharex=True, sharey=True)
-for h, ax in enumerate(axes.flat):
-    share, score = H[:, h], S[:, h]
-    aucs = bin_aucs(share, score)
-    print(NAMES[h], np.round(aucs, 3).tolist(), flush=True)
-    ax.plot(CENTERS, aucs, color=plt.get_cmap("tab10")(h), lw=1.8)
-    ax.axhline(0.5, ls="--", color="grey", lw=0.8)
-    ax.set_title(NAMES[h], fontsize=11)
-    ax.set_xticks(CENTERS, [f"{b:.1f}" for b in LO], rotation=45, fontsize=8)
-    ax.grid(alpha=0.3)
-    for j, lo in enumerate(LO):
-        pos = (share > lo) & (share <= lo + 0.1)
-        if np.isnan(aucs[j]):
-            continue
-        col = "green" if mannwhitneyu(score[pos], score[share == 0], alternative="greater").pvalue < 0.05 else "gray"
-        ax.plot(CENTERS[j], aucs[j], marker="o", color=col, ms=6, zorder=3)
-        ax.text(CENTERS[j], aucs[j] + 0.02, f"n={pos.sum()}", ha="center", va="bottom", fontsize=6, color=col)
-    lr = slope(aucs)
-    if lr is not None:
-        ok = ~np.isnan(aucs)
-        ax.plot(CENTERS[ok], lr.intercept + lr.slope * CENTERS[ok], ls=":", color="black", lw=1.2)
-        ax.text(0.03, 0.03, f"slope={lr.slope:.2f}, " + ("p<.001" if lr.pvalue < 0.001 else f"p={lr.pvalue:.3f}"),
-                transform=ax.transAxes, fontsize=8, color="green" if lr.pvalue < 0.05 else "gray")
-for ax in axes[:, 0]:
-    ax.set_ylabel("AUC")
-for ax in axes[-1, :]:
-    ax.set_xlabel("Fractional mass bin (start)")
-fig.suptitle(f"AUC by habitat-mass bin — reference (non-cumulative), main model, regression head, n={len(H)}", fontsize=13)
-plt.tight_layout()
-plt.savefig(f"{SP}/reference_noncum_reg_main.png", dpi=120)
-plt.close(fig)
-print("wrote summary_slope_heatmap_reg.png, reference_noncum_reg_main.png")
+json.dump(out, open(f"{SP}/regression_benchmark.json", "w"), indent=1)
+print(f"wrote {SP}/regression_benchmark.json")

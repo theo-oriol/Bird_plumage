@@ -27,6 +27,10 @@ python scripts/build_a7_cache.py --workers 8
 python train.py --config configs/train_fold0.yaml
 ```
 
+The results of the report are produced by `report/run_all.sh`; set `RUNS_DIR`
+(the evaluated runs to report, as `main_fold{k}` / `sham_fold{k}` folders or
+symlinks) and `AOH_DIR` in `.env` first. See `report/README.md`.
+
 The notebook `notebooks/01_ablation_catalogue.ipynb` shows the effect of
 each ablation on a real specimen (open it with the `torch` kernel).
 `scripts/benchmark_ablations.py` measures what is slow.
@@ -58,7 +62,8 @@ src/
 
 configs/            one YAML file per run; paths.yaml/model.yaml/optim.yaml are included by the others
 scripts/             build_a{1,2,7}_cache, build_a6_presence_manifest, benchmark_ablations, check_dataset_integrity, combine_fold_results,
-                      build_grayscale_dataset, build_grayscale_norm_lum_dataset
+                      build_grayscale_dataset, build_grayscale_norm_lum_dataset, run_eval,
+                      extract_features (per image and condition: crop boxes, attention, crop and bag features, outputs)
 notebooks/            visual catalogue of the ablations
 train.py, evaluate.py  entry points
 ```

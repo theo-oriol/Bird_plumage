@@ -7,7 +7,7 @@ from svlib import SP, B, TERTS, SEXES, DIMORPHISM_CSV, load, arrays, family_auc,
     dimorphism_tertiles, compare, ci
 
 # ── Settings ─────────────────────────────────────────────────────────────────
-# Robustness of 7.3 to the dimorphism index: the index divides the male-female distance by the
+# Robustness of the dimorphism result (section 8) to the index: the index divides the male-female distance by the
 # within-sex distances, which are unstable when a sex has only 2 images. Same analysis as
 # sex_groups.py (female - male group AUC per tertile, main model), with the tertiles recomputed on the
 # species that have at least MIN_PER_SEX images of each sex in both views; and the most extreme species.

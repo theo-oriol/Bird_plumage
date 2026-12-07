@@ -1,16 +1,14 @@
 import gc
 import json
-import sys
 import numpy as np
 from svlib import SP, B, GN, ABLATIONS, TERTS, VIEWS, SEXES, load_conditions, family_auc, group_ovr, per_condition, \
     ablation_row, species_with_both_sexes, dimorphism_tertiles, subset_mask
 
-# argv[1] 'viewsex': sex x view subsets only (species with both sexes), saved under another name
-MODE = sys.argv[1] if len(sys.argv) > 1 else "all"
-SUBSETS = ([f"{s}_{v}" for s in SEXES for v in VIEWS] if MODE == "viewsex" else
-           list(VIEWS) + list(SEXES) + list(TERTS) + [f"{t}_{s}" for t in TERTS for s in SEXES]
-           + [f"{t}_{s}_{v}" for t in TERTS for s in SEXES for v in VIEWS])
-OUTN = "ablation_subsets_groups" if MODE == "all" else f"ablation_subsets_groups_{MODE}"
+# ── Settings ─────────────────────────────────────────────────────────────────
+# Does the source of the signal change with view, sex or sexual dimorphism? Section 6 repeated within subsets of
+# the main model's predictions: per view, per sex, per dimorphism tertile and tertile x sex (species with both sexes)
+SUBSETS = list(VIEWS) + list(SEXES) + list(TERTS) + [f"{t}_{s}" for t in TERTS for s in SEXES]
+OUTN = "ablation_subsets_groups"
 
 # ── Load ─────────────────────────────────────────────────────────────────────
 data = load_conditions("main", s_dtype=np.float32)

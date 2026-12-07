@@ -17,6 +17,8 @@ for model in ("sham", "main"):
         return group_ovr(H, S0 if S is None else S, np.array([fam2i[x] for x in F], np.int32), wauc)
 
     views = {v: d[d.view == v].sort_values("cat") for v in VIEWS}
+    # 3 views: the outputs of a specimen's three images averaged row by row, so the rows must be the same specimens
+    assert all((views[v].cat.to_numpy() == views["Back"].cat.to_numpy()).all() for v in VIEWS)
     res = {v: go(sub) for v, sub in views.items()}
     res["3 views"] = go(views["Back"], np.mean([np.stack(views[v].reg_prob.to_numpy()) for v in VIEWS], 0))
     both = species_with_both_sexes(d.species, d.sex)

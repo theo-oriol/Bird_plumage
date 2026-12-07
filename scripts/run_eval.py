@@ -13,7 +13,7 @@ from src.evaluation.run_eval import collect_predictions, summarise
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True, help="The fold's own train_*.yaml (has the right fold/sham/paths already).")
     parser.add_argument("--checkpoint", required=True, help="Path to a .pt checkpoint (usually .../checkpoints/best.pt).")
     parser.add_argument("--fold", type=int, default=None, help="Defaults to the fold already set in --config.")
@@ -36,8 +36,8 @@ def main() -> None:
     # ── Step 1: collect predictions ──────────────────────────────────────────
     print(f"[eval] config={args.config}  fold={fold}  checkpoint={checkpoint_path}")
     predictions = collect_predictions(cfg, checkpoint_path, fold)
-    predictions_path = out_dir / "predictions.parquet"
-    predictions.to_parquet(predictions_path)
+    predictions_path = out_dir / "predictions.pkl"  # same file as evaluate.py, read by the report scripts
+    predictions.to_pickle(predictions_path)
     print(f"[eval] {len(predictions)} (image, condition) predictions -> {predictions_path}")
 
     # ── Step 2: summarise ────────────────────────────────────────────────────

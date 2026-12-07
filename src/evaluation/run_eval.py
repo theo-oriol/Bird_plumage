@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 import numpy as np
 import pandas as pd
@@ -94,7 +94,6 @@ def summarise(predictions: pd.DataFrame, n_bootstrap: int, seed: int) -> pd.Data
         if condition_name != "reference":
             ref_reg_prob = np.stack(joined["reg_prob_ref"])
             row["mean_abs_error_vs_reference"] = metrics_mod.mean_absolute_error_to_reference(reg_prob, ref_reg_prob)
-            ref_support = np.stack([(h > 0).astype(int) for h in reference.loc[group.index, "habitat"]])
             ref_cls_prob = np.stack(reference.loc[group.index, "cls_prob"])
             boot = metrics_mod.bootstrap_delta_auc(support, cls_prob, ref_cls_prob, families, n_bootstrap, rng)
             row.update(boot)

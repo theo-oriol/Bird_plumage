@@ -2,7 +2,7 @@ import gc
 import json
 import numpy as np
 from sklearn.metrics import roc_auc_score
-from svlib import SP, B, NH, NAMES, ABLATIONS, load_conditions, family_auc, per_condition, ablation_row, ci
+from svlib import SP, B, NH, NAMES, ABLATIONS, load_conditions, family_auc, family_fold, per_condition, ablation_row, ci
 
 ROWS = ["reference"] + ABLATIONS
 
@@ -42,7 +42,10 @@ def table(data):
 data = load_conditions("main")
 ref = data["reference"]
 fam2i, fidx, wauc = family_auc(ref["F"])
-assert abs(roc_auc_score(ref["H"][:, 0] > 0, ref["S"][:, 0]) - wauc(ref["S"][:, 0], ref["H"][:, 0] > 0, fidx)[0]) < 1e-9
+# check: the point AUC is the within-fold sklearn AUC, folds weighted by their number of pairs
+y0, s0, k0 = ref["H"][:, 0] > 0, ref["S"][:, 0], family_fold(ref["F"])
+w = [(y0[k0 == k].sum() * (~y0[k0 == k]).sum(), roc_auc_score(y0[k0 == k], s0[k0 == k])) for k in range(3)]
+assert abs(sum(n * a for n, a in w) / sum(n for n, _ in w) - wauc(s0, y0, fidx)[0]) < 1e-9
 y = ref["H"] > 0
 prevalence = y.mean(0).tolist()
 mean_share = [float(ref["H"][y[:, h], h].mean()) for h in range(NH)]

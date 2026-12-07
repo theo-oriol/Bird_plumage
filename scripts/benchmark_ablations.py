@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make `src` impor
 
 from src import npy_io, color
 from src.env import expand_config
-from src.ablations import a1_gray_lstar, a6_colour_removal, a7_chroma_only
+from src.ablations import a6_colour_removal
 from src.ablations.common import Condition
 from src.chain import build_bag
 
@@ -97,7 +97,7 @@ def fine_grained_cielab_breakdown(dataset_dir, stems):
         t_a1 = time.perf_counter() - t0
 
         t0 = time.perf_counter()
-        labels = color.classify_delhey_rgb(rgb01, foreground=mask)
+        color.classify_delhey_rgb(rgb01, foreground=mask)
         t_classify = time.perf_counter() - t0
 
         t0 = time.perf_counter()

@@ -16,20 +16,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make `src` impor
 
 from src.evaluation.a6_presence import MANIFEST_COLUMNS, compute_presence_row
 from src.env import expand_config
+from src.view_paths import resolve_view_dirs, view_of_name
 
 # ── Worker state (set once per process) ──────────────────────────────────────
-_DATASET_DIR = None
-_DATASET_A6_CLASS_DIR = None
+_VIEW_DIRS = None
 
 
-def _init_worker(dataset_dir: str, dataset_a6_class_dir: str = None) -> None:
-    global _DATASET_DIR, _DATASET_A6_CLASS_DIR
-    _DATASET_DIR = Path(dataset_dir)
-    _DATASET_A6_CLASS_DIR = Path(dataset_a6_class_dir) if dataset_a6_class_dir else None
+def _init_worker(view_dirs: dict) -> None:
+    global _VIEW_DIRS
+    _VIEW_DIRS = view_dirs
 
 
 def _process_one(stem: str) -> dict:
-    return compute_presence_row(_DATASET_DIR, stem, dataset_a6_class_dir=_DATASET_A6_CLASS_DIR)
+    # each stem lives in its own view's folders (Back, Belly, Side)
+    dirs = _VIEW_DIRS[view_of_name(stem)]
+    return compute_presence_row(dirs["dataset_dir"], stem, dataset_a6_class_dir=dirs["dataset_a6_class_dir"])
 
 
 def main() -> None:
@@ -42,13 +43,13 @@ def main() -> None:
     # ── Paths ────────────────────────────────────────────────────────────────
     with open(args.config) as f:
         paths_cfg = expand_config(yaml.safe_load(f))
-    dataset_dir = Path(paths_cfg["dataset_dir"])
-    dataset_a6_class_dir = paths_cfg.get("dataset_a6_classification_dir")
+    view_dirs = resolve_view_dirs(paths_cfg)
     out_path = Path(paths_cfg["runs_dir"]) / "a6_presence_manifest.csv"
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     # ── Specimens still to do ────────────────────────────────────────────────
-    stems = sorted(p.name[: -len(".rgb.zst")] for p in dataset_dir.glob("*.rgb.zst"))
+    # the specimens of the three views (the evaluation scores every view)
+    stems = sorted(p.name[: -len(".rgb.zst")] for d in view_dirs.values() for p in d["dataset_dir"].glob("*.rgb.zst"))
     if args.limit:
         stems = stems[: args.limit]
 
@@ -58,15 +59,15 @@ def main() -> None:
             already_done = {row["stem"] for row in csv.DictReader(f)}
     todo = [s for s in stems if s not in already_done]
     print(f"{len(stems)} specimens total, {len(already_done)} already done, {len(todo)} to do")
-    if dataset_a6_class_dir:
-        n_cached = sum(1 for _ in Path(dataset_a6_class_dir).glob("*.delhey_labels.zst"))
-        print(f"classification cache: {n_cached} specimens ready ({dataset_a6_class_dir})")
+    if all(d["dataset_a6_class_dir"] for d in view_dirs.values()):
+        n_cached = sum(1 for d in view_dirs.values() for _ in d["dataset_a6_class_dir"].glob("*.delhey_labels.zst"))
+        print(f"classification cache: {n_cached} specimens ready")
 
     # ── Classify in parallel, appending one row per specimen ─────────────────
     write_header = not out_path.exists()
     t0 = time.time()
     with open(out_path, "a", newline="") as f, ProcessPoolExecutor(
-        max_workers=args.workers, initializer=_init_worker, initargs=(str(dataset_dir), dataset_a6_class_dir)
+        max_workers=args.workers, initializer=_init_worker, initargs=(view_dirs,)
     ) as pool:
         writer = csv.DictWriter(f, fieldnames=MANIFEST_COLUMNS)
         if write_header:

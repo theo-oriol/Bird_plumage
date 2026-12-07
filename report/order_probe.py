@@ -7,7 +7,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
 from paths import PROJECT_ROOT
-from svlib import BASE, SP, B, GN, GROUPS, bootstrap_counts, make_sauc, make_wauc, ci
+from svlib import BASE, SP, INTER, B, GN, GROUPS, bootstrap_counts, make_sauc, make_wauc, ci
 
 # ── Settings ─────────────────────────────────────────────────────────────────
 # Do the main model's features encode the bird's order? A linear probe on the bag feature (what the
@@ -61,9 +61,9 @@ if sys.argv[1:] != ["auc"]:
     d["pred"] = np.array(classes)[P.argmax(1)]
     d = pd.concat([d, pd.DataFrame(P, columns=[f"p_{c}" for c in classes])], axis=1)
     fold = d.fold.to_numpy()
-    np.savez_compressed(f"{SP}/order_probe_pred.npz", P=d[[f"p_{c}" for c in classes]].to_numpy(np.float32), classes=classes,
+    np.savez_compressed(f"{INTER}/order_probe_pred.npz", P=d[[f"p_{c}" for c in classes]].to_numpy(np.float32), classes=classes,
                         order=d.order.to_numpy(), family=d.family.to_numpy(), fold=fold, main_group=d.main_group.to_numpy())
-z = np.load(f"{SP}/order_probe_pred.npz", allow_pickle=True)
+z = np.load(f"{INTER}/order_probe_pred.npz", allow_pickle=True)
 classes = list(z["classes"])
 d = pd.DataFrame({"family": z["family"], "order": z["order"], "fold": z["fold"], "main_group": z["main_group"]})
 d["pred"] = np.array(classes)[z["P"].argmax(1)]
@@ -72,12 +72,11 @@ d = pd.concat([d, pd.DataFrame(z["P"].astype(np.float64), columns=[f"p_{c}" for 
 # ── AUC per order ────────────────────────────────────────────────────────────
 fams = sorted(set(d.family))
 fidx = d.family.map({f: i for i, f in enumerate(fams)}).to_numpy()
-sauc = make_sauc(bootstrap_counts(fams))
+counts = bootstrap_counts(fams)
+sauc, wauc = make_sauc(counts), make_wauc(counts)
 fold = d.fold.to_numpy()
 sea = (d.main_group == GN.index("Sea")).to_numpy()
 same_group = fold * len(GN) + d.main_group.to_numpy()
-counts = bootstrap_counts(fams)
-wauc = make_wauc(counts)
 
 
 def auc_within(s, y, strata):
