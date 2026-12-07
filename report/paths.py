@@ -20,11 +20,13 @@ _load_env(os.path.join(os.path.dirname(HERE), ".env"))
 
 
 # ── Paths inside the repository ──────────────────────────────────────────────
+# ~ expanded and relative paths taken from the repository root, also for values set in the shell
 def _get(key, default=None):
     val = os.environ.get(key, default)
     if val is None:
         raise SystemExit(f"{key} is not set: copy .env.example to .env at the repository root and fill it in.")
-    return val
+    val = os.path.expanduser(val.strip().strip('"').strip("'"))
+    return val if os.path.isabs(val) else os.path.join(os.path.dirname(HERE), val)
 
 
 PROJECT_ROOT = _get("PROJECT_ROOT", os.path.dirname(HERE))          # contains src/ (training/evaluation code)

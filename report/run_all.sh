@@ -5,9 +5,21 @@ set -euo pipefail
 # One job at a time: the heavy ones load all predictions
 cd "$(dirname "$0")"
 [ -f ../.env ] || { echo "copy .env.example to .env at the repository root and set the paths"; exit 1; }
-set -a; . ../.env; set +a
+# Read .env as KEY=VALUE lines, not as shell code: tolerates CRLF endings, quotes, spaces and a leading ~;
+# relative paths are taken from the repository root, as in paths.py
+ROOT=$(cd .. && pwd)
+while IFS= read -r line || [ -n "$line" ]; do
+  line=${line%$'\r'}
+  [[ -z "${line// }" || "$line" =~ ^[[:space:]]*# || "$line" != *=* ]] && continue
+  key=$(echo "${line%%=*}" | xargs); val=${line#*=}
+  val=$(echo "$val" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e "s/^['\"]//" -e "s/['\"]$//")
+  [[ "$val" == "~"* ]] && val="$HOME${val:1}"
+  [[ "$key" =~ _DIR$|^PYTHON$ && -n "$val" && "$val" != /* && "$val" == */* ]] && val="$ROOT/$val"
+  [ -z "${!key:-}" ] && export "$key=$val"
+done < ../.env
 # The runs to report: $RUNS_DIR/{main,sham}_fold{0,1,2} (see README, "Which models the report describes")
-RUNS_DIR=${RUNS_DIR:-$(cd .. && pwd)/runs}
+RUNS_DIR=${RUNS_DIR:-$ROOT/runs}
+export RUNS_DIR
 for m in main sham; do for k in 0 1 2; do
   [ -f "$RUNS_DIR/${m}_fold$k/eval/predictions.pkl" ] || { echo "missing $RUNS_DIR/${m}_fold$k/eval/predictions.pkl: set RUNS_DIR in .env"; exit 1; }
 done; done
