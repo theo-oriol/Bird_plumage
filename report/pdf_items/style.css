@@ -1,0 +1,117 @@
+@import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&family=Source+Sans+3:ital,wght@0,400;0,600;1,400&display=swap');
+
+/* ── Page ────────────────────────────────────────────────────────────────── */
+@page { size: A4; margin: 20mm 20mm 20mm;
+
+  @top-right { content: "Plumage and habitat"; font: 8pt 'Source Sans 3'; letter-spacing: .08em; text-transform: uppercase; color: #777; }
+  @bottom-center { content: counter(page); font: 9pt 'Source Serif 4'; color: #555; } }
+@page cover { @top-left { content: none; } @top-right { content: none; } @bottom-center { content: none; } }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 10pt/1.45 'Source Serif 4', serif; color: #1a1a1a; background: #fff; margin: 0; hyphens: auto; text-align: justify;
+  font-variant-numeric: lining-nums; orphans: 3; widows: 3; }
+
+/* ── Cover ───────────────────────────────────────────────────────────────── */
+.cover { page: cover; break-after: page; padding-top: 30mm; text-align: left; }
+.cover .kicker { font: 600 9pt 'Source Sans 3'; letter-spacing: .12em; text-transform: uppercase; color: #1f4e79; }
+.cover h1 { font-size: 26pt; line-height: 1.15; font-weight: 600; margin: 8pt 0 14pt; }
+.cover .sub { font-size: 12pt; font-style: italic; color: #444; max-width: 140mm; }
+.cover .meta { margin-top: 26mm; font: 9pt/1.6 'Source Sans 3'; color: #555; border-top: .5pt solid #999; padding-top: 8pt; }
+
+/* ── Contents ──────────────────────────────────────────────────────────────── */
+nav.toc { break-after: page; padding-top: 10mm; }
+nav.toc h2 { margin-bottom: 14pt; }
+nav.toc ol { list-style: none; margin: 0; padding: 0; }
+nav.toc li { margin: 0 0 5pt; }
+nav.toc a { display: flex; align-items: baseline; color: inherit; text-decoration: none; }
+nav.toc .tn { min-width: 1.8em; font-weight: 600; }
+nav.toc .tt { flex: 0 1 auto; text-align: left; }
+nav.toc .dots { flex: 1 1 auto; border-bottom: .8pt dotted #999; margin: 0 4pt; min-width: 8mm; }
+nav.toc .pg { min-width: 1.6em; text-align: right; }
+
+/* ── Headings ────────────────────────────────────────────────────────────── */
+h2 { font-size: 15pt; font-weight: 600; margin: 0 0 10pt; text-align: left; break-after: avoid; }
+section.sec { break-before: page; }
+h2 .n { display: inline-block; min-width: 1.6em; }
+h3 { font-size: 11pt; font-weight: 600; margin: 16pt 0 5pt; text-align: left; break-after: avoid; }
+h3 .n { display: inline-block; min-width: 2.4em; }
+h4 { font-size: 10pt; font-weight: 600; font-style: italic; margin: 10pt 0 3pt; break-after: avoid; }
+p { margin: 0 0 6pt; }
+p + p { text-indent: 1.2em; }
+p.noindent, h3 + p, h4 + p { text-indent: 0; }
+em { font-style: italic; }
+.lead { font-size: 10.5pt; }
+ul, ol { margin: 0 0 7pt; padding-left: 1.3em; }
+li { margin-bottom: 3pt; }
+.findings li { margin-bottom: 6pt; }
+.sc { font-variant: small-caps; letter-spacing: .03em; }
+
+/* ── Notes in the text ───────────────────────────────────────────────────── */
+.box { border-top: .6pt solid #1a1a1a; border-bottom: .6pt solid #1a1a1a; padding: 6pt 0 4pt; margin: 10pt 0; break-inside: avoid; }
+.box h4 { margin-top: 0; font-style: normal; font: 600 8.5pt 'Source Sans 3'; letter-spacing: .08em; text-transform: uppercase; color: #1f4e79; }
+.box p, .box li { font-size: 9.3pt; }
+p.concl { margin-top: 8pt; text-indent: 0; }
+p.concl::before { content: "In short. "; font-weight: 600; font-style: italic; }
+
+/* ── Tables ──────────────────────────────────────────────────────────────── */
+figure { margin: 12pt 0 10pt; break-inside: avoid; }
+figcaption { font-size: 9pt; text-align: left; line-height: 1.35; }
+figure.tab figcaption { margin-bottom: 4pt; }
+figure.fig figcaption { margin-top: 4pt; }
+figcaption b { font-weight: 600; }
+table { width: 100%; border-collapse: collapse; font: 8.6pt/1.3 'Source Sans 3'; font-variant-numeric: tabular-nums;
+  border-top: 1.1pt solid #000; border-bottom: 1.1pt solid #000; text-align: right; }
+th { font-weight: 600; padding: 3.5pt 5pt; border-bottom: .6pt solid #000; vertical-align: bottom; }
+td { padding: 2.2pt 5pt; white-space: nowrap; vertical-align: top; }
+.l { text-align: left; white-space: normal; }
+td.l { white-space: nowrap; }
+.ci { color: #7a7a7a; font-size: 7.6pt; }
+.ns, .ns .ci { color: #a3a3a3; }
+td.na { color: #b5b5b5; }
+tr.grp td { padding-top: 6pt; font-style: italic; border-top: .4pt solid #9a9a9a; }
+tr.grp:first-child td { border-top: none; }
+tr.sum td { border-top: .4pt solid #9a9a9a; font-weight: 600; }
+td.hl { font-weight: 600; }
+.tnote { font-size: 8pt; color: #555; text-align: left; margin: 3pt 0 0; line-height: 1.35; }
+table.small { font-size: 7.8pt; }
+table.small td { padding: 1.6pt 3.5pt; }
+table.small th { padding: 3pt 3.5pt; }
+table.small .ci { font-size: 6.9pt; }
+.wide { break-inside: auto; }
+.wide table { break-inside: auto; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+
+/* ── Heat-map tables ─────────────────────────────────────────────────────── */
+.mxt table { table-layout: fixed; }
+.mxt th { font-size: 7.6pt; white-space: normal; text-align: center; line-height: 1.15; }
+.mxt th.l { width: 21%; }
+td.mx { text-align: center; padding: 3pt 1pt; border: 1.2pt solid #fff; }
+/* protocols: field / text rows */
+table.proto { width: 100%; border-collapse: collapse; border-top: .8pt solid #1a1a1a; border-bottom: .8pt solid #1a1a1a; margin: 6pt 0 10pt; }
+table.proto { table-layout: fixed; }
+table.proto td { white-space: normal; font-size: 9.2pt; line-height: 1.4; padding: 4pt 6pt 4pt 0; vertical-align: top; border-bottom: .3pt solid #d0d0d0; text-align: left; }
+table.proto tr:last-child td { border-bottom: none; }
+table.proto td.k { width: 34mm; font: 600 8.6pt 'Source Sans 3'; color: #1f4e79; }
+section.psec { break-before: auto; margin-top: 18pt; }
+section.psec table.proto, section.psec .box { break-inside: auto; }
+table.proto tr { break-inside: avoid; }
+table.proto code { font-size: 7.8pt; }
+/* appendix A: the per-habitat tables need landscape pages */
+@page land { size: A4 landscape; }
+#appA { page: land; }
+#s7 td.l { white-space: normal; }
+#appB td.l { white-space: normal; }
+#appB td.l:first-child { white-space: nowrap; }
+#appB table { table-layout: fixed; }
+#appB th:nth-child(1) { width: 9%; } #appB th:nth-child(2) { width: 38%; }
+#appB th:nth-child(3) { width: 26%; } #appB th:nth-child(4) { width: 27%; }
+#appB code { overflow-wrap: anywhere; }
+#appA figure { break-inside: auto; }
+#appA table.small td { padding: 1.2pt 3.5pt; }
+.gain { display: inline-block; font-size: 7pt; opacity: .85; margin-top: 1pt; }
+/* group profile table (section 6): many columns, headers wrap */
+figure.prof table { table-layout: fixed; }
+figure.prof th { white-space: normal; line-height: 1.15; }
+figure.prof th.l { width: 10%; }
+figure.prof td, figure.prof th { padding-left: 2pt; padding-right: 2pt; }
+figure.prof td .ci { display: block; }

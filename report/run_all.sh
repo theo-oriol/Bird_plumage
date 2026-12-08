@@ -57,6 +57,6 @@ run viewsex_groups.py
 run dimorph_robust.py
 run ablation_subsets_groups.py
 run spatial_subsets.py
-run figures.py  # the six figures of the report, from data/ and metrics.csv of the runs
+run report_items.py  # every table and figure of the report, in results/report_items/
 cp results_README.md results/README.md
 echo "done: results/"

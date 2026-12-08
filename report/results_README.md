@@ -38,18 +38,17 @@ Every number, table and figure of the report is read from these files.
 | 8 | `dimorph_robust.json` | the dimorphism result on species with at least 3 images per sex |
 | 8 | `ablation_subsets_groups.{json,npz}`, `spatial_subsets.{json,npz}` | cue costs per view, sex and dimorphism (`.npz`: bootstrap draws for the intervals) |
 
-## `figures/`: the figures of the report
+## `report_items/`: the tables and figures of the report
 
-Drawn from `data/` (figure 1: from `metrics.csv` of the runs) by `figures.py`, identical to those of `report.pdf`.
+Written by `report_items.py` with the code that draws them in `report.pdf`, so numbered and identical as there.
 
-| File | Figure |
+| File | Content |
 |---|---|
-| `fig1_loss.svg` | 1. Training and validation loss per epoch, main and sham (mean of the folds, band: min to max) |
-| `fig2_macro_auc.svg` | 2. Macro AUC on clean images and under the main ablations, both models |
-| `fig3_overlap_auc.svg` | 3. Label overlap of each pair of habitats against its pairwise AUC (main model) |
-| `fig4_habitat_pca.svg` | 4. Habitat centres on the first two PCA axes of the labels and of the model outputs |
-| `fig5_auc_by_share.svg` | 5. AUC by share of the habitat, one panel per habitat |
-| `fig6_attention_position.svg` | 6. Attention by crop position, along the body and in height |
+| `index.html` | every table and figure with its number and caption, styled as in the report (open in a browser) |
+| `tables/table<N>_<name>.csv` | table N, one cell per column; a value with its 95% interval reads `0.827 [0.799, 0.854]` |
+| `figures/fig<N>_<name>.svg` | figure N, vector (opens in a browser, Inkscape, Illustrator) |
+
+Figure 1 is drawn from `metrics.csv` of the runs, every other item from `data/`.
 
 ## `intermediate/`: large files, regenerable
 
@@ -64,4 +63,4 @@ results.
 
 ## Regenerating
 
-From `report/`: `bash run_all.sh` (paths in `.env`, see `report/README.md`) rewrites `data/`, `figures/` and `intermediate/`.
+From `report/`: `bash run_all.sh` (paths in `.env`, see `report/README.md`) rewrites `data/`, `report_items/` and `intermediate/`.

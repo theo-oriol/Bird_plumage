@@ -3,8 +3,8 @@
 Scripts that produce every result of the report (`results/report.pdf`), for the main model (trained under
 ablation) and its sham twin (trained on clean images only). They read the evaluated runs in `runs/` and write their
 outputs to `results/`, created automatically: every number, table and figure of the report comes from these files.
-This folder produces the results and the figures, not the document: the PDFs are written from `results/data/` outside
-the repository.
+This folder produces the results and every table and figure of the report, not the document: the PDFs are written
+from `results/data/` outside the repository.
 
 `results/` is the folder to hand over (its `README.md`, copied from `results_README.md`, describes every file):
 
@@ -12,7 +12,7 @@ the repository.
 results/
   report.pdf, protocols.pdf      the report and its companion document
   data/                          JSON / CSV / NPZ read by the report (about 2 MB)
-  figures/                       the six figures of the report, SVG
+  report_items/                  every table (CSV) and figure (SVG) of the report, and index.html showing them all
   intermediate/                  large regenerable inputs: crop histograms, histogram-model and probe predictions (about 1.5 GB)
 ```
 
@@ -59,14 +59,35 @@ differences are paired.
 
 ## GPU steps (run first, one at a time)
 
-- `../scripts/extract_features.py --checkpoint ../runs/<main run>/checkpoints/best.pt --fold <k>` (k = 0, 1, 2), with
-  `--conditions reference,A1,A2,A7,A5,A4_theta0_L41,A3_h16_r1,A3_h1_r1` for what the report reads (`--conditions all`,
-  the default, does every evaluation condition): for each image, the boxes `(size, y, x)`, attention and feature of
-  each crop, the bag feature (what the heads read) and the outputs, in `runs/<run>/eval/features/{eval,cond_<name>}.npz`.
-  About 25 min and 0.6 GB per fold and condition; see the script's header.
-- `variance_crop.py` and `variance_crop_alternative_number_of_crops.py --checkpoint ../runs/<sham run>/checkpoints/best.pt --fold 0`:
-  the fold-0 images scored with 10 draws of the trained bag and with other bags (8 small, 8 large, 4 + 4, 16 + 16),
-  in `runs/<run>/eval/` and `runs/<run>/eval/n_crops/`.
+From `report/`, with the Python of `.env` (`PYTHON`) and `DATASETS_DIR` set (the crops are rebuilt from the images):
+
+```bash
+cd report
+export KMP_AFFINITY=disabled
+PY=$(grep '^PYTHON=' ../.env | cut -d= -f2-); PY=${PY:-python}
+RUNS_DIR=$("$PY" -c "from paths import RUNS_DIR; print(RUNS_DIR)")   # same reading of .env as the scripts
+
+# 1. Features per crop, main model, three folds, the conditions the report reads (about 10 h, 15 GB)
+for k in 0 1 2; do
+  "$PY" ../scripts/extract_features.py --checkpoint "$RUNS_DIR/main_fold$k/checkpoints/best.pt" --fold $k \
+    --conditions reference,A1,A2,A7,A5,A4_theta0_L41,A3_h16_r1,A3_h1_r1
+done
+
+# 2. Crop draws and other bags, sham model, fold 0
+"$PY" variance_crop.py --checkpoint "$RUNS_DIR/sham_fold0/checkpoints/best.pt" --fold 0
+"$PY" variance_crop_alternative_number_of_crops.py --checkpoint "$RUNS_DIR/sham_fold0/checkpoints/best.pt" --fold 0
+```
+
+- `extract_features.py` writes, for each image, the boxes `(size, y, x)`, attention and feature of each crop, the bag
+  feature (what the heads read), the outputs of the two heads, the output of each crop alone and with equal weights, in
+  `$RUNS_DIR/main_fold<k>/eval/features/eval.npz` (clean) and `cond_<condition>.npz`. About 25 min and 0.6 GB per fold
+  and condition. A file that already has every key is skipped: after a crash, rerun the same command.
+  Other options: `--conditions all` (the default: clean, the 22 fixed ablations and the 8 A6 removals, about 39 h),
+  any comma-separated names (`A6_blue,A3_h4_r1`; an unknown name prints the valid ones), `--no-crop-features`
+  (12 times smaller, but `order_probe.py` and `hist_from_boxes.py` need the crop features), `--limit 50` (smoke test,
+  `*_smoke.npz`), `--draws N` (the crop draws of `variance_crop.py`, `draw<k>.npz`). See the script's header.
+- `variance_crop*.py`: the fold-0 images scored with 10 draws of the trained bag and with other bags (8 small, 8 large,
+  4 + 4, 16 + 16), in `$RUNS_DIR/sham_fold0/eval/` and `$RUNS_DIR/sham_fold0/eval/n_crops/`.
 
 ## Steps and where each result appears
 
@@ -93,7 +114,8 @@ differences are paired.
 | 8 | `dimorph_robust.py` | `dimorph_robust.json` | dimorphism tertiles on species with at least 3 images per sex |
 | 8 | `ablation_subsets_groups.py` | `ablation_subsets_groups.{json,npz}` | ablation costs per view, sex, tertile |
 | 8 | `spatial_subsets.py` | `spatial_subsets.{json,npz}` | arrangement upper bound per subset |
-| all | `figures.py` | `results/figures/fig{1..6}_*.svg` | the six figures of the report, drawn as in the PDF (run last) |
+| all | `report_items.py` | `results/report_items/` | every table and figure of the report, drawn by the report's code (run last) |
 
 Shared code (imported, not run on its own): `svlib.py` (loading, family bootstrap and AUCs, habitat groups,
-ablation conditions, subsets), `paths.py` (paths from `.env`).
+ablation conditions, subsets), `paths.py` (paths from `.env`), `pdf_items/` (the sections of the report that draw its
+tables and figures, used by `report_items.py`; a copy of the PDF builder's, keep the two in step).
