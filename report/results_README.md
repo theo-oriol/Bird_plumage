@@ -38,6 +38,19 @@ Every number, table and figure of the report is read from these files.
 | 8 | `dimorph_robust.json` | the dimorphism result on species with at least 3 images per sex |
 | 8 | `ablation_subsets_groups.{json,npz}`, `spatial_subsets.{json,npz}` | cue costs per view, sex and dimorphism (`.npz`: bootstrap draws for the intervals) |
 
+## `figures/`: the figures of the report
+
+Drawn from `data/` (figure 1: from `metrics.csv` of the runs) by `figures.py`, identical to those of `report.pdf`.
+
+| File | Figure |
+|---|---|
+| `fig1_loss.svg` | 1. Training and validation loss per epoch, main and sham (mean of the folds, band: min to max) |
+| `fig2_macro_auc.svg` | 2. Macro AUC on clean images and under the main ablations, both models |
+| `fig3_overlap_auc.svg` | 3. Label overlap of each pair of habitats against its pairwise AUC (main model) |
+| `fig4_habitat_pca.svg` | 4. Habitat centres on the first two PCA axes of the labels and of the model outputs |
+| `fig5_auc_by_share.svg` | 5. AUC by share of the habitat, one panel per habitat |
+| `fig6_attention_position.svg` | 6. Attention by crop position, along the body and in height |
+
 ## `intermediate/`: large files, regenerable
 
 Not read by the report directly; inputs of the scripts above. About 1.5 GB: can be left out when sharing only the
@@ -51,4 +64,4 @@ results.
 
 ## Regenerating
 
-From `report/`: `bash run_all.sh` (paths in `.env`, see `report/README.md`) rewrites `data/` and `intermediate/`.
+From `report/`: `bash run_all.sh` (paths in `.env`, see `report/README.md`) rewrites `data/`, `figures/` and `intermediate/`.

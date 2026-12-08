@@ -3,8 +3,8 @@
 Scripts that produce every result of the report (`results/report.pdf`), for the main model (trained under
 ablation) and its sham twin (trained on clean images only). They read the evaluated runs in `runs/` and write their
 outputs to `results/`, created automatically: every number, table and figure of the report comes from these files.
-This folder produces the results, not the document: the PDFs are written from `results/data/` outside the
-repository.
+This folder produces the results and the figures, not the document: the PDFs are written from `results/data/` outside
+the repository.
 
 `results/` is the folder to hand over (its `README.md`, copied from `results_README.md`, describes every file):
 
@@ -12,6 +12,7 @@ repository.
 results/
   report.pdf, protocols.pdf      the report and its companion document
   data/                          JSON / CSV / NPZ read by the report (about 2 MB)
+  figures/                       the six figures of the report, SVG
   intermediate/                  large regenerable inputs: crop histograms, histogram-model and probe predictions (about 1.5 GB)
 ```
 
@@ -92,6 +93,7 @@ differences are paired.
 | 8 | `dimorph_robust.py` | `dimorph_robust.json` | dimorphism tertiles on species with at least 3 images per sex |
 | 8 | `ablation_subsets_groups.py` | `ablation_subsets_groups.{json,npz}` | ablation costs per view, sex, tertile |
 | 8 | `spatial_subsets.py` | `spatial_subsets.{json,npz}` | arrangement upper bound per subset |
+| all | `figures.py` | `results/figures/fig{1..6}_*.svg` | the six figures of the report, drawn as in the PDF (run last) |
 
 Shared code (imported, not run on its own): `svlib.py` (loading, family bootstrap and AUCs, habitat groups,
 ablation conditions, subsets), `paths.py` (paths from `.env`).
