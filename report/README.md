@@ -71,7 +71,7 @@ differences are paired.
 
 ## GPU steps (only for new runs, before run_all.sh)
 
-From `report/`, with the Python of `.env` (`PYTHON`) and `DATASETS_DIR` set (the crops are rebuilt from the images):
+From the repository root, with the Python of `.env` (`PYTHON`) and `DATASETS_DIR` set (the crops are rebuilt from the images):
 
 ```bash
 cd report
@@ -90,16 +90,49 @@ done
 "$PY" variance_crop_alternative_number_of_crops.py --checkpoint "$RUNS_DIR/sham_fold0/checkpoints/best.pt" --fold 0
 ```
 
-- `extract_features.py` writes, for each image, the boxes `(size, y, x)`, attention and feature of each crop, the bag
-  feature (what the heads read), the outputs of the two heads, the output of each crop alone and with equal weights, in
-  `$RUNS_DIR/main_fold<k>/eval/features/eval.npz` (clean) and `cond_<condition>.npz`. About 25 min and 0.6 GB per fold
-  and condition. A file that already has every key is skipped: after a crash, rerun the same command.
-  Other options: `--conditions all` (the default: clean, the 22 fixed ablations and the 8 A6 removals, about 39 h),
-  any comma-separated names (`A6_blue,A3_h4_r1`; an unknown name prints the valid ones), `--no-crop-features`
-  (12 times smaller, but `order_probe.py` and `hist_from_boxes.py` need the crop features), `--limit 50` (smoke test,
-  `*_smoke.npz`), `--draws N` (the crop draws of `variance_crop.py`, `draw<k>.npz`). See the script's header.
-- `variance_crop*.py`: the fold-0 images scored with 10 draws of the trained bag and with other bags (8 small, 8 large,
-  4 + 4, 16 + 16), in `$RUNS_DIR/sham_fold0/eval/` and `$RUNS_DIR/sham_fold0/eval/n_crops/`.
+### What `extract_features.py` writes
+
+One file per condition in `$RUNS_DIR/main_fold<k>/eval/features/`: `eval.npz` (clean images) and
+`cond_<condition>.npz` (e.g. `cond_A1.npz`). About 25 min and 0.6 GB per fold and condition.
+
+Each image is scored as in the evaluation: a **bag** of 16 crops (8 of 128 px, 8 of 224 px, `(size, y, x)` in `boxes`);
+the backbone turns each crop into a **crop feature** (384 values); the gated **attention** gives each crop a weight
+(the 16 weights sum to 1); the **bag feature** is the attention-weighted mean of the 16 crop features, and it is all the
+two heads see. N = images of the fold (37,890 / 54,600 / 30,471), d = 384.
+
+| Key | Shape, type | Content |
+|---|---|---|
+| `stem` | (N,) str | image identifier (same order in every file of the fold) |
+| `family`, `habitat` | (N,) str, (N, 10) float32 | family of the bird; label = share of each of the 10 habitats |
+| `condition` | str | `reference` or the ablation name |
+| `boxes` | (N, 16, 3) int32 | each crop: size (128 or 224), y, x of its top-left corner in the image, in pixels |
+| `attention` | (N, 16) float32 | attention weight of each crop in the bag (sums to 1 per image) |
+| `crop_features` | (N, 16, d) float16 | backbone feature of each crop: what the attention reads |
+| `bag_feature` | (N, d) float32 | `sum(attention * crop_features)`: what the two heads read |
+| `reg_prob` | (N, 10) float32 | regression head, softmax: predicted habitat shares (the outputs the report scores) |
+| `cls_prob` | (N, 10) float32 | classification head, sigmoid: probability that each habitat is used |
+| `votes` | (N, 16, 10) float16 | regression head applied to each crop alone: what that single crop says |
+| `uniform` | (N, 10) float32 | regression head on the plain mean of the crop features (attention replaced by equal weights) |
+
+Read with `z = np.load(path, allow_pickle=True); z["attention"]`. A file that already has every key is skipped: after
+a crash, rerun the same command.
+
+Options: `--conditions all` (the default: clean, the 22 fixed ablations and the 8 A6 removals, about 39 h), or any
+comma-separated names (`A6_blue,A3_h4_r1`; an unknown name prints the valid ones); `--no-crop-features` (12 times
+smaller, but `order_probe.py` and `hist_from_boxes.py` need the crop features); `--limit 50` (smoke test,
+`*_smoke.npz`); `--draws N` (clean images with the crop draws of `variance_crop.py`, `draw<k>.npz`). See the script's
+header.
+
+### What `variance_crop*.py` write
+
+The fold-0 clean images, sham model, scored with other bags; read by `crop_sampling.py` (Methods: does the score
+depend on which crops are drawn, and on how many).
+
+| File (in `$RUNS_DIR/sham_fold0/eval/`) | Content |
+|---|---|
+| `predictions_variance.pkl` | 10 independent draws of the trained bag (8 + 8 crops); one row per image and draw: `stem`, `family`, `habitat`, `reg_prob`, `cls_prob`, `attention` (16), `meta` (the boxes), `crops_number` (draw 0&ndash;9) |
+| `summary_variance.csv` | per draw: macro AUC of each head, macro AP, mean KL |
+| `n_crops/predictions_<config>.pkl`, `n_crops/summary_<config>.csv` | the same for other bags: `8_small` (8 &times; 128 px), `8_large` (8 &times; 224 px), `4_small_4_large`, `16_small_16_large` |
 
 ## Steps and where each result appears
 
