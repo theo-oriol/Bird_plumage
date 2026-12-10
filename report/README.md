@@ -16,7 +16,19 @@ results/
   intermediate/                  large regenerable inputs: crop histograms, histogram-model and probe predictions (about 1.5 GB)
 ```
 
-**One command:** `bash run_all.sh` runs every step below in order, one job at a time, with `nice -n 10`.
+## Quick start: one command
+
+Once `.env` is filled in (see Setup), this is all there is to run:
+
+```bash
+cd report
+bash run_all.sh
+```
+
+It runs every step of the table below in order, one job at a time (`nice -n 10`), and rewrites all of `results/`:
+`data/`, `intermediate/` and `report_items/` (every table and figure of the report). No script has to be run by hand.
+It reads the outputs of the GPU steps (features, crop draws), which already sit in the runs folders: rerun those only
+for new runs (see "GPU steps" below). It stops at once with a message if `.env` is missing or a run is not found.
 
 ## Setup
 
@@ -57,7 +69,7 @@ reads `metrics.csv` of the same runs). AUCs only compare images of the same fold
 intervals come from 500 bootstrap resamples of whole families (seed 12345), the same resamples everywhere, so
 differences are paired.
 
-## GPU steps (run first, one at a time)
+## GPU steps (only for new runs, before run_all.sh)
 
 From `report/`, with the Python of `.env` (`PYTHON`) and `DATASETS_DIR` set (the crops are rebuilt from the images):
 
